@@ -1,0 +1,87 @@
+{
+  "name": "@redkern/node-red-flow-splitter",
+  "version": "1.0.0",
+  "description": "Node-RED plugin that splits flows into deterministic, reviewable files in src/ for Git-based change control",
+  "license": "Apache-2.0",
+  "contributors": [
+    "vdwpsmt (original node-red-contrib-flow-splitter-extended)",
+    "Yehor Roshcha"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/redkern/node-red-flow-splitter.git"
+  },
+  "bugs": {
+    "url": "https://github.com/redkern/node-red-flow-splitter/issues"
+  },
+  "homepage": "https://github.com/redkern/node-red-flow-splitter#readme",
+  "keywords": [
+    "node-red",
+    "node-red-contrib",
+    "redkern",
+    "flows",
+    "split",
+    "git",
+    "diff",
+    "sox",
+    "audit",
+    "version-control"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "redkern": {
+    "reqPrefix": "FS"
+  },
+  "type": "commonjs",
+  "main": "./plugin.js",
+  "exports": {
+    ".": "./plugin.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "redkern-flow-splitter": "bin/redkern-flow-splitter.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "node-red": {
+    "version": ">=4.1.0 <6.0.0",
+    "plugins": {
+      "redkern-flow-splitter": "plugin.js"
+    }
+  },
+  "files": [
+    "plugin.js",
+    "plugin.html",
+    "icons/",
+    "resources/",
+    "examples/",
+    "lib/",
+    "bin/",
+    "locales/",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE",
+    "SECURITY.md",
+    "RELEASING.md"
+  ],
+  "scripts": {
+    "test": "node --unhandled-rejections=strict --test test/unit/*.test.js",
+    "test:integration": "node --unhandled-rejections=strict --test --test-concurrency=1 test/integration/*.test.js",
+    "bench": "node --expose-gc --unhandled-rejections=strict bench/bench.js",
+    "lint:runtime": "node scripts/check-runtime-apis.js",
+    "verify:requirements": "node scripts/check-req-ids.js",
+    "check:pack": "node scripts/check-pack.js",
+    "check": "npm run lint:runtime && npm run verify:requirements && npm test && npm run test:integration && npm run bench && npm run check:pack"
+  },
+  "dependencies": {
+    "@redkern/node-red-kit": "^1.1.0"
+  },
+  "devDependencies": {
+    "node-red": "5.0.9",
+    "node-red-node-test-helper": "0.3.6"
+  }
+}

@@ -1,0 +1,200 @@
+<!-- Icons live in icons/ (https://nodered.org/docs/creating-nodes/appearance), styles in
+     resources/ (https://nodered.org/docs/creating-nodes/resources); Node-RED serves both. -->
+<link rel="stylesheet" href="resources/@redkern/node-red-flow-splitter/plugin.css">
+
+<script type="text/javascript">
+(function () {
+  'use strict';
+  var PLUGIN = 'redkern-flow-splitter';
+  var NS = '@redkern/node-red-flow-splitter/' + PLUGIN;
+  var TOPIC = 'redkern/splitter/status';
+
+  function t(key, opts) { return RED._(NS + ':' + key, opts); }
+
+  function text(tag, value, cls) {
+    var el = $('<' + tag + '>');
+    if (cls) el.addClass(cls);
+    return el.text(value == null ? '' : String(value));
+  }
+
+  // FS-PRJ-3 / FS-UI-1: the state is shown by icon shape and text, not only by colour.
+  var KIND = {
+    complete: { kind: 'ok', icon: 'fa fa-check-circle' },
+    idle: { kind: 'ok', icon: 'fa fa-circle-o' },
+    writing: { kind: 'busy', icon: 'fa fa-spinner fa-spin' },
+    scanning: { kind: 'busy', icon: 'fa fa-spinner fa-spin' },
+    'waiting-lock': { kind: 'info', icon: 'fa fa-lock' },
+    drift: { kind: 'warn', icon: 'fa fa-exclamation-triangle' },
+    error: { kind: 'error', icon: 'fa fa-times-circle' },
+    disabled: { kind: '', icon: 'fa fa-power-off' },
+    unavailable: { kind: 'error', icon: 'fa fa-question-circle' }
+  };
+  var DRIFT_KIND = { modified: 'error', missing: 'error', unknown: 'warn' };
+  // The flow-splitter motif of the redkern icon catalogue: a branching line.
+  var FORK = '<img src="icons/@redkern/node-red-flow-splitter/redkern-splitter.svg" alt="" aria-hidden="true">';
+
+  function pill(kind, label, icon) {
+    var el = $('<span class="redkern-splitter-pill">').attr('data-kind', kind);
+    if (icon) $('<i aria-hidden="true">').addClass(icon).appendTo(el);
+    text('span', label).appendTo(el);
+    return el;
+  }
+
+  function render(container, status) {
+    container.empty();
+    var state = (status && status.state) || 'unavailable';
+    var meta = KIND[state] || KIND.idle;
+
+    var head = $('<div class="redkern-splitter-head">').appendTo(container);
+    var top = $('<div class="redkern-splitter-row">').appendTo(head);
+    var title = $('<div class="redkern-splitter-title">').appendTo(top);
+    $(FORK).appendTo(title);
+    text('span', t('splitter.title')).appendTo(title);
+    var label = t('splitter.state.' + state);
+    if (state === 'complete' && status && status.stateSha256) label += ' · ' + status.stateSha256.slice(0, 8);
+    pill(meta.kind, label, meta.icon).addClass('redkern-splitter-state').appendTo(top);
+    var sub = $('<div class="redkern-splitter-row">').appendTo(head);
+    var disabled = state === 'disabled';
+    var where = [];
+    if (status && status.project) {
+      if (status.project.project) where.push(status.project.project);
+      where.push(status.project.srcDir + '/');
+    }
+    text('div', where.join(' · ') || t('splitter.noProject'), 'redkern-splitter-sub').appendTo(sub);
+    if (!disabled) {
+      $('<button type="button" class="red-ui-button red-ui-button-small">')
+        .text(t('splitter.verify'))
+        .on('click', function () { verify(container); })
+        .appendTo(sub);
+    }
+    if (!status) return;
+
+    var list = $('<div class="redkern-splitter-list">').appendTo(container);
+
+    if (status.disabledReason) {
+      var off = $('<div class="redkern-splitter-item">').appendTo(list);
+      text('div', status.disabledReason.message, 'redkern-splitter-muted').appendTo(off);
+      return;
+    }
+
+    if (status.lastError) {
+      var err = $('<div class="redkern-splitter-item">').appendTo(list);
+      var errTop = $('<div class="redkern-splitter-row">').appendTo(err);
+      text('div', t('splitter.error'), 'redkern-splitter-name').appendTo(errTop);
+      pill('error', status.lastError.code).appendTo(errTop);
+      text('div', status.lastError.message, 'redkern-splitter-message').appendTo(err);
+    }
+
+    var info = $('<div class="redkern-splitter-item">').appendTo(list);
+    var infoTop = $('<div class="redkern-splitter-row">').appendTo(info);
+    text('div', t('splitter.lastPass'), 'redkern-splitter-name').appendTo(infoTop);
+    var last = status.lastPass;
+    if (last) {
+      pill('', last.type).appendTo(infoTop);
+      var m = $('<div class="redkern-splitter-meta">').appendTo(info);
+      text('span', new Date(last.at).toLocaleString()).appendTo(m);
+      if (last.user) text('span', last.user).appendTo(m);
+      text('span', t('splitter.counts', { written: last.written, deleted: last.deleted, renamed: last.renamed })).appendTo(m);
+      text('span', last.ms + ' ms').appendTo(m);
+      var mono = [];
+      if (status.stateSha256) mono.push('sha ' + status.stateSha256.slice(0, 8));
+      if (last.rev) mono.push('rev ' + String(last.rev).slice(0, 8));
+      if (mono.length) text('div', mono.join(' · '), 'redkern-splitter-mono').appendTo(info);
+    } else {
+      text('div', t('splitter.noPass'), 'redkern-splitter-muted').appendTo(info);
+    }
+
+    var drift = status.drift || [];
+    var ds = $('<div class="redkern-splitter-item">').appendTo(list);
+    var dsTop = $('<div class="redkern-splitter-row">').appendTo(ds);
+    text('div', t('splitter.drift', { count: drift.length }), 'redkern-splitter-name').appendTo(dsTop);
+    pill(drift.length ? 'warn' : 'ok', t('splitter.policy.' + (status.onDrift || 'report'))).appendTo(dsTop);
+    if (!drift.length) {
+      text('div', t('splitter.noDrift'), 'redkern-splitter-muted').appendTo(ds);
+    } else {
+      var ul = $('<ul class="redkern-splitter-drift">').appendTo(ds);
+      drift.forEach(function (item) {
+        var li = $('<li>').appendTo(ul);
+        text('code', item.path).attr('title', item.path).appendTo(li);
+        pill(DRIFT_KIND[item.kind] || 'warn', t('splitter.driftKind.' + item.kind)).appendTo(li);
+      });
+    }
+
+    var foot = $('<div class="redkern-splitter-foot">').appendTo(container);
+    text('div', t('splitter.host') + ': ' + (status.host || '-')).appendTo(foot);
+    var owner = status.lockOwner && status.lockOwner.host;
+    text('div', t('splitter.lock') + ': ' + (owner || t('splitter.noLock'))).appendTo(foot);
+  }
+
+  var current = null;
+  function update(container, status) { current = status; render(container, status); }
+
+  // Responses may overtake each other: only the newest request renders.
+  var seq = 0;
+  var verifyRequest = null;
+  function load(container) {
+    var mine = ++seq;
+    $.getJSON('redkern/splitter/status').done(function (status) { if (mine === seq) update(container, status); })
+      .fail(function (xhr) {
+        if (mine !== seq) return;
+        update(container, { state: 'unavailable', lastError: { code: String(xhr.status), message: t('splitter.unavailable') } });
+      });
+  }
+
+  function showVerifyOverlay() {
+    var overlay = $('<div class="redkern-splitter-verify-overlay" role="dialog" aria-modal="true" aria-labelledby="redkern-splitter-verify-title" tabindex="-1">');
+    var dialog = $('<div class="redkern-splitter-verify-dialog">').appendTo(overlay);
+    var heading = $('<div class="redkern-splitter-verify-heading">').attr('id', 'redkern-splitter-verify-title').appendTo(dialog);
+    $('<i class="fa fa-spinner fa-spin" aria-hidden="true">').appendTo(heading);
+    text('span', t('splitter.verifyWorking')).appendTo(heading);
+    text('div', t('splitter.verifyWait'), 'redkern-splitter-verify-message').appendTo(dialog);
+    overlay.on('keydown', function (event) {
+      if (event.key === 'Escape' || event.key === 'Tab') event.preventDefault();
+    });
+    $(document.body).append(overlay);
+    overlay[0].focus();
+    return overlay;
+  }
+
+  function verify(container) {
+    if (verifyRequest) return;
+    var previousFocus = document.activeElement;
+    var overlay = showVerifyOverlay();
+    verifyRequest = $.ajax({ url: 'redkern/splitter/verify', dataType: 'json', timeout: 95000 }).done(function (result) {
+      var drifted = (result.drift || []).length;
+      var message = result.ok ? t('splitter.verifyOk')
+        : drifted ? t('splitter.verifyFailed', { count: drifted })
+          : result.pendingWork ? t('splitter.verifyPending')
+            : t('splitter.verifyMismatch');
+      RED.notify(message, result.ok ? 'success' : 'warning');
+    }).fail(function (xhr) {
+      RED.notify(t('splitter.verifyError', { status: xhr.status }), 'error');
+    }).always(function () {
+      overlay.remove();
+      verifyRequest = null;
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus();
+      if (container && container[0] && container[0].isConnected) load(container);
+    });
+  }
+
+  RED.plugins.registerPlugin(PLUGIN, {
+    onadd: function () {
+      var content = $('<div class="redkern-splitter-panel">');
+      RED.sidebar.addTab({
+        id: 'redkern-splitter',
+        label: t('splitter.tab'),
+        name: t('splitter.title'),
+        iconClass: 'fa fa-code-fork',
+        content: content,
+        enableOnEdit: true,
+        onchange: function () { load(content); }
+      });
+      render(content, current);
+      // The comms message is only a change signal; the status itself comes
+      // from the permission-checked admin route.
+      RED.comms.subscribe(TOPIC, function () { load(content); });
+      load(content);
+    }
+  });
+})();
+</script>

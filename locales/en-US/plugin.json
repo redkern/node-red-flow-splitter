@@ -1,0 +1,45 @@
+{
+  "splitter": {
+    "tab": "splitter",
+    "title": "Flow splitter",
+    "verify": "Verify",
+    "verifyWorking": "Verifying flows",
+    "verifyWait": "Reading src/ and comparing it with the running flows. Keep this editor tab open.",
+    "error": "Error",
+    "lastPass": "Last pass",
+    "noPass": "No pass yet",
+    "counts": "__written__ written, __deleted__ deleted, __renamed__ renamed",
+    "host": "Host",
+    "lock": "Lock owner",
+    "drift": "Drift (__count__)",
+    "noDrift": "src/ matches the manifest",
+    "unavailable": "Status is not available (adminAuth is required for the admin routes)",
+    "verifyOk": "src/ matches the running flows",
+    "verifyFailed": "Verification found __count__ drifted files",
+    "verifyError": "Verification failed (HTTP __status__)",
+    "state": {
+      "complete": "Complete",
+      "idle": "Idle",
+      "writing": "Writing - wait before committing",
+      "scanning": "Reading src/",
+      "waiting-lock": "Waiting for another pod's lock",
+      "drift": "Drift detected",
+      "error": "Error",
+      "unavailable": "Unavailable",
+      "disabled": "Off"
+    },
+    "driftKind": {
+      "modified": "changed outside the editor",
+      "missing": "missing",
+      "unknown": "not written by the plugin"
+    },
+    "noProject": "Waiting for the first deploy",
+    "noLock": "free",
+    "policy": {
+      "report": "report",
+      "overwrite": "overwrite"
+    },
+    "verifyMismatch": "src/ differs from the flows this instance runs",
+    "verifyPending": "A split pass is still pending; verify again when it is complete"
+  }
+}

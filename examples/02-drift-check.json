@@ -1,0 +1,140 @@
+[
+  {
+    "id": "2b4d6f8a0c1e3a5c",
+    "type": "comment",
+    "name": "Check src/ for drift every 15 minutes",
+    "info": "Calls `GET /redkern/splitter/verify`, which rescans `src/`, reports files changed outside the editor and compares `src/` with the running flows.\n\nSet two environment variables (in the tab's Environment Variables or for the process):\n\n- `REDKERN_SPLITTER_VERIFY_URL`: for example `http://127.0.0.1:1880/redkern/splitter/verify` (add your `httpAdminRoot` when it is not `/`)\n- `REDKERN_SPLITTER_TOKEN`: an admin API token with the `read` scope (`redkern.splitter.read`)\n\nThe last result is kept in flow context as `splitterVerify`. Route the second output of **ok?** to your alerting.",
+    "x": 210,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "3c5e7a9b1d2f4b6d",
+    "type": "inject",
+    "name": "every 15 min",
+    "props": [],
+    "repeat": "900",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "30",
+    "topic": "",
+    "x": 140,
+    "y": 120,
+    "wires": [["4d6f8b0c2e3a5c7e"]]
+  },
+  {
+    "id": "4d6f8b0c2e3a5c7e",
+    "type": "change",
+    "name": "verify URL",
+    "rules": [
+      { "t": "set", "p": "url", "pt": "msg", "to": "REDKERN_SPLITTER_VERIFY_URL", "tot": "env" },
+      { "t": "delete", "p": "headers", "pt": "msg" }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 330,
+    "y": 120,
+    "wires": [["5e7a9c1d3f4b6d8f"]]
+  },
+  {
+    "id": "5e7a9c1d3f4b6d8f",
+    "type": "template",
+    "name": "bearer token",
+    "field": "headers.authorization",
+    "fieldType": "msg",
+    "format": "text",
+    "syntax": "mustache",
+    "template": "Bearer {{env.REDKERN_SPLITTER_TOKEN}}",
+    "output": "str",
+    "x": 510,
+    "y": 120,
+    "wires": [["6f8b0d2e4a5c7e9a"]]
+  },
+  {
+    "id": "6f8b0d2e4a5c7e9a",
+    "type": "http request",
+    "name": "GET verify",
+    "method": "GET",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 690,
+    "y": 120,
+    "wires": [["7a9c1e3f5b6d8f0b"]]
+  },
+  {
+    "id": "7a9c1e3f5b6d8f0b",
+    "type": "change",
+    "name": "keep result",
+    "rules": [
+      { "t": "set", "p": "splitterVerify", "pt": "flow", "to": "payload", "tot": "msg" }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 330,
+    "y": 200,
+    "wires": [["8b0d2f4a6c7e9a1c"]]
+  },
+  {
+    "id": "8b0d2f4a6c7e9a1c",
+    "type": "switch",
+    "name": "ok?",
+    "property": "payload.ok",
+    "propertyType": "msg",
+    "rules": [
+      { "t": "true" },
+      { "t": "else" }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "x": 490,
+    "y": 200,
+    "wires": [["9c1e3a5b7d8f0b2d"], ["0d2f4b6c8e9a1c3e"]]
+  },
+  {
+    "id": "9c1e3a5b7d8f0b2d",
+    "type": "debug",
+    "name": "src/ matches",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "payload.ok",
+    "statusType": "msg",
+    "x": 680,
+    "y": 180,
+    "wires": []
+  },
+  {
+    "id": "0d2f4b6c8e9a1c3e",
+    "type": "debug",
+    "name": "drift or error",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "statusCode",
+    "statusType": "msg",
+    "x": 680,
+    "y": 220,
+    "wires": []
+  }
+]

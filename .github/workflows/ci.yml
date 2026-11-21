@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+        node-red: ['4.1.0', '4.1.17', '5.0.9']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # One install step, so the Node-RED version under test is not replaced again.
+      - run: npm install --no-save --no-audit --no-fund node-red@${{ matrix.node-red }} playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Node-RED version under test
+        run: node -e "const v=require('node-red/package.json').version; console.log(v); if (v !== '${{ matrix.node-red }}') process.exit(1)"
+      - run: npm run lint:runtime
+      - run: npm run verify:requirements
+      - run: npm test
+      - run: npm run test:integration
+      - run: npm run bench
+      - run: npm run check:pack
+      - name: No node-red in production dependencies
+        run: |
+          npm ls --omit=dev --all > deps.txt || true
+          if grep -q ' node-red@' deps.txt; then echo 'node-red is a production dependency'; exit 1; fi

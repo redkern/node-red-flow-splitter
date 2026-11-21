@@ -1,0 +1,15 @@
+@redkern/node-red-flow-splitter
+Copyright 2026 redkern
+
+This product is a rewrite of node-red-contrib-flow-splitter-extended.
+
+Original work:
+vdwpsmt
+https://github.com/vdwpsmt/node-red-contrib-flow-splitter-extended
+
+Fork:
+@yroshcha/node-red-contrib-flow-splitter-extended
+Copyright 2026 Yehor Roshcha
+https://github.com/YRoshcha/node-red-contrib-flow-splitter-extended
+
+Licensed under the Apache License, Version 2.0.
