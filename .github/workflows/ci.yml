@@ -48,6 +48,10 @@ jobs:
             fi
             echo "Benchmark budget failed; retrying once to distinguish runner noise from a repeatable regression."
             npm run bench
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              exit "$status"
+            fi
           fi
       - run: npm run check:pack
       - name: No node-red in production dependencies
