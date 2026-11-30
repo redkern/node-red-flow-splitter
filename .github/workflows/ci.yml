@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -11,6 +12,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      FS_REQUIRE_BROWSER_TESTS: '1'
+      FS_REQUIRE_LEGACY_TESTS: ${{ matrix.node-red != '4.1.0' && '1' || '0' }}
     strategy:
       fail-fast: false
       matrix:

@@ -1,7 +1,7 @@
 'use strict';
 
 // FS-UI-1 FS-PRJ-3: the sidebar in a real Node-RED editor (Playwright).
-// Skipped when Playwright is not installed.
+// Skipped locally when Playwright is not installed unless required by the release gate.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -12,7 +12,10 @@ const { makeUserDir, startNodeRed, PASSWORD } = require('../helpers/nr.js');
 let playwright = null;
 try {
   playwright = require('playwright');
-} catch {
+} catch (error) {
+  if (process.env.FS_REQUIRE_BROWSER_TESTS === '1') {
+    throw new Error('Playwright is required for browser tests', { cause: error });
+  }
   playwright = null;
 }
 
@@ -56,8 +59,9 @@ async function openEditor(browser, nr, { lang = 'en-US', colorScheme = 'light' }
 test('FS-UI-1 FS-PRJ-3 sidebar tab: fa-code-fork, message catalog texts, state by icon and text', { skip: !playwright && 'playwright not installed' }, async () => {
   const userDir = await makeUserDir({ flows });
   const nr = await startNodeRed({ userDir });
-  const browser = await playwright.chromium.launch();
+  let browser;
   try {
+    browser = await playwright.chromium.launch();
     await nr.waitStatus((s) => s.state === 'complete');
     const { page, errors } = await openEditor(browser, nr);
     await page.waitForFunction(() => document.querySelector('.redkern-splitter-state')?.getAttribute('data-kind') === 'ok');
@@ -105,22 +109,29 @@ test('FS-UI-1 FS-PRJ-3 sidebar tab: fa-code-fork, message catalog texts, state b
     });
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    await nr.stop();
+    try {
+      if (browser) await browser.close();
+    } finally {
+      await nr.stop();
+    }
   }
 });
 
 test('FS-UI-1 sidebar texts come from the Ukrainian catalog for uk', { skip: !playwright && 'playwright not installed' }, async () => {
   const userDir = await makeUserDir({ flows });
   const nr = await startNodeRed({ userDir });
-  const browser = await playwright.chromium.launch();
+  let browser;
   try {
+    browser = await playwright.chromium.launch();
     await nr.waitStatus((s) => s.state === 'complete');
     const { page } = await openEditor(browser, nr, { lang: 'uk', colorScheme: 'dark' });
     await page.waitForFunction(() => /Завершено/.test(document.querySelector('.redkern-splitter-state')?.textContent || ''));
     assert.match(await page.textContent('.redkern-splitter-panel'), /Розбиття флоу/);
   } finally {
-    await browser.close();
-    await nr.stop();
+    try {
+      if (browser) await browser.close();
+    } finally {
+      await nr.stop();
+    }
   }
 });

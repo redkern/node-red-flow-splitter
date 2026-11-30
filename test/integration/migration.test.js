@@ -22,7 +22,12 @@ function nodeRedSupportsLegacy() {
 }
 
 async function legacyInstalled() {
-  if (!nodeRedSupportsLegacy()) return false;
+  if (!nodeRedSupportsLegacy()) {
+    if (process.env.FS_REQUIRE_LEGACY_TESTS === '1') {
+      throw new Error('Legacy migration tests require Node-RED 4.1.10 or later');
+    }
+    return false;
+  }
   try {
     await fs.access(path.join(CACHE, 'node_modules', LEGACY, 'package.json'));
     return true;
@@ -31,7 +36,10 @@ async function legacyInstalled() {
     try {
       execFileSync('npm', ['install', '--prefix', CACHE, `${LEGACY}@1.3.2`, '--omit=peer', '--no-audit', '--no-fund', '--no-package-lock'], { stdio: 'ignore', timeout: 120_000 });
       return true;
-    } catch {
+    } catch (error) {
+      if (process.env.FS_REQUIRE_LEGACY_TESTS === '1') {
+        throw new Error('Legacy migration fixture is required', { cause: error });
+      }
       return false;
     }
   }
