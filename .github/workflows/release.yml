@@ -12,9 +12,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  matrix:
+    uses: ./.github/workflows/ci.yml
   release:
-    runs-on: ubuntu-latest
+    needs: matrix
+    runs-on: ubuntu-24.04
     environment: npm
+    env:
+      FS_REQUIRE_BROWSER_TESTS: '1'
+      FS_REQUIRE_LEGACY_TESTS: '1'
     permissions:
       contents: write   # GitHub release
       id-token: write   # npm Trusted Publishing (OIDC) and provenance
@@ -52,7 +58,7 @@ jobs:
           npm init -y >/dev/null
           npm install --no-audit --no-fund "$GITHUB_WORKSPACE"/redkern-node-red-flow-splitter-*.tgz
           npx redkern-flow-splitter --help
-          node -e "require('@redkern/node-red-flow-splitter/plugin.js')"
+          node -e "require('@redkern/node-red-flow-splitter')"
       # OIDC Trusted Publishing; NPM_BOOTSTRAP_TOKEN is only for the very first
       # publish (a Trusted Publisher can't be added before the package exists).
       - name: Publish to npm
@@ -60,9 +66,9 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
         run: |
           if [ -n "$NODE_AUTH_TOKEN" ]; then
-            npm publish --access public --provenance
+            npm publish redkern-node-red-flow-splitter-*.tgz --access public --provenance
           else
-            env -u NODE_AUTH_TOKEN npm publish --access public --provenance
+            env -u NODE_AUTH_TOKEN npm publish redkern-node-red-flow-splitter-*.tgz --access public --provenance
           fi
       - name: GitHub release
         env:
