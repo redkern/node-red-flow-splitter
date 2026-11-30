@@ -3,6 +3,13 @@ name: release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      validate_trusted_publisher:
+        description: Stage a temporary package to validate npm OIDC publishing
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,8 +20,10 @@ concurrency:
 
 jobs:
   matrix:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.validate_trusted_publisher)
     uses: ./.github/workflows/ci.yml
   release:
+    if: github.event_name == 'push'
     needs: matrix
     runs-on: ubuntu-24.04
     environment: npm
@@ -30,8 +39,8 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
-      # Trusted Publishing needs npm 11.5.1 or later; Node.js 22 ships npm 10.
-      - run: npm install -g npm@11
+      # Trusted Publishing and staged publishing require a recent npm CLI.
+      - run: npm install -g npm@11.15.0
       - run: npm ci
       - name: Release identity
         run: |
@@ -59,17 +68,9 @@ jobs:
           npm install --no-audit --no-fund "$GITHUB_WORKSPACE"/redkern-node-red-flow-splitter-*.tgz
           npx redkern-flow-splitter --help
           node -e "require('@redkern/node-red-flow-splitter')"
-      # OIDC Trusted Publishing; NPM_BOOTSTRAP_TOKEN is only for the very first
-      # publish (a Trusted Publisher can't be added before the package exists).
+      # Publish through the configured npm Trusted Publisher using GitHub OIDC.
       - name: Publish to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
-        run: |
-          if [ -n "$NODE_AUTH_TOKEN" ]; then
-            npm publish redkern-node-red-flow-splitter-*.tgz --access public --provenance
-          else
-            env -u NODE_AUTH_TOKEN npm publish redkern-node-red-flow-splitter-*.tgz --access public --provenance
-          fi
+        run: env -u NODE_AUTH_TOKEN npm publish redkern-node-red-flow-splitter-*.tgz --access public --provenance
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,3 +78,23 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           awk -v v="$VERSION" '$0 ~ "^## " v " " {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           gh release create "$GITHUB_REF_NAME" redkern-node-red-flow-splitter-*.tgz --title "$GITHUB_REF_NAME" --notes-file notes.md
+  validate-trusted-publisher:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.validate_trusted_publisher
+    needs: matrix
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@11.15.0
+      - run: npm ci
+      - name: Set a non-release validation version
+        run: npm version 1.0.1-oidc-validation.0 --no-git-tag-version --ignore-scripts
+      - name: Stage package through npm Trusted Publisher
+        run: env -u NODE_AUTH_TOKEN npm stage publish
