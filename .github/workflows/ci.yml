@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       FS_REQUIRE_BROWSER_TESTS: '1'
       FS_REQUIRE_LEGACY_TESTS: ${{ matrix.node-red != '4.1.0' && '1' || '0' }}
