@@ -17,6 +17,7 @@ jobs:
       FS_REQUIRE_LEGACY_TESTS: ${{ matrix.node-red != '4.1.0' && '1' || '0' }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         node: [22, 24]
         node-red: ['4.1.0', '4.1.17', '5.0.9']
