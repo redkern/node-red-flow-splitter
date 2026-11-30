@@ -34,8 +34,8 @@ jobs:
       contents: write   # GitHub release
       id-token: write   # npm Trusted Publishing (OIDC) and provenance
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
@@ -87,8 +87,8 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
@@ -97,4 +97,4 @@ jobs:
       - name: Set a non-release validation version
         run: npm version 1.0.1-oidc-validation.0 --no-git-tag-version --ignore-scripts
       - name: Stage package through npm Trusted Publisher
-        run: env -u NODE_AUTH_TOKEN npm stage publish
+        run: env -u NODE_AUTH_TOKEN npm stage publish --tag oidc-validation
