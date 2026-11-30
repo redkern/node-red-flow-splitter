@@ -10,9 +10,11 @@ The npm package and the GitHub repository must be public for npm provenance. In 
 - Repository: `node-red-flow-splitter`
 - Workflow filename: `release.yml`
 - Environment: `npm`
-- Allowed actions: allow direct `npm publish`
+- Allowed actions: allow direct `npm publish` and `npm stage publish`
 
-A Trusted Publisher can only be added to a package that already exists. For the very first publish (1.0.0) only: create a granular npm token with publish rights on `@redkern` and a short expiry, store it as the `NPM_BOOTSTRAP_TOKEN` secret of the `npm` environment, push the tag, then add the Trusted Publisher above, delete the secret and revoke the token. Later releases use OIDC only; never store a long-lived `NPM_TOKEN`. In GitHub, create the `npm` environment with required reviewers and protect `v*` tags so only release maintainers can create them. Enable Private Vulnerability Reporting in the repository security settings (see SECURITY.md).
+A Trusted Publisher can only be added to a package that already exists. The first publish (1.0.0) is complete; the `NPM_BOOTSTRAP_TOKEN` secret has been removed. Revoke that bootstrap token in npmjs account settings. All future publishes use OIDC; never store a long-lived `NPM_TOKEN`.
+
+If npm shows the Trusted Publisher as **Pending validation**, run the `release` workflow manually from `main` with `validate_trusted_publisher` enabled. This runs the CI matrix and stages `1.0.1-oidc-validation.0` through the configured OIDC publisher; it does not publish that version to the public `latest` tag. After the run succeeds, reject the staged validation version in npmjs. Keep required reviewers on the GitHub `npm` environment and protect `v*` tags so only release maintainers can create them. Private Vulnerability Reporting is enabled (see SECURITY.md).
 
 ## Release order
 
