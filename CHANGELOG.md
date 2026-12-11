@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 - 2026-12-11
+
+- Removed the Ukrainian editor localization; unsupported editor locales use English.
+
 ## 1.0.0 - 2026-11-21
 
 First release of the rewrite that replaces `@yroshcha/node-red-contrib-flow-splitter-extended` 1.3.2.
