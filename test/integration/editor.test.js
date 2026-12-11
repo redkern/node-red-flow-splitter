@@ -117,7 +117,7 @@ test('FS-UI-1 FS-PRJ-3 sidebar tab: fa-code-fork, message catalog texts, state b
   }
 });
 
-test('FS-UI-1 sidebar texts come from the Ukrainian catalog for uk', { skip: !playwright && 'playwright not installed' }, async () => {
+test('FS-UI-1 sidebar falls back to English for the unsupported uk locale', { skip: !playwright && 'playwright not installed' }, async () => {
   const userDir = await makeUserDir({ flows });
   const nr = await startNodeRed({ userDir });
   let browser;
@@ -125,8 +125,9 @@ test('FS-UI-1 sidebar texts come from the Ukrainian catalog for uk', { skip: !pl
     browser = await playwright.chromium.launch();
     await nr.waitStatus((s) => s.state === 'complete');
     const { page } = await openEditor(browser, nr, { lang: 'uk', colorScheme: 'dark' });
-    await page.waitForFunction(() => /Завершено/.test(document.querySelector('.redkern-splitter-state')?.textContent || ''));
-    assert.match(await page.textContent('.redkern-splitter-panel'), /Розбиття флоу/);
+    await page.waitForFunction(() => /Complete/.test(document.querySelector('.redkern-splitter-state')?.textContent || ''));
+    assert.match(await page.textContent('.redkern-splitter-panel'), /Flow splitter/);
+    assert.match(await page.textContent('.redkern-splitter-panel'), /Verify/);
   } finally {
     try {
       if (browser) await browser.close();

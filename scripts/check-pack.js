@@ -15,9 +15,10 @@ const allowed = (rel) => rel === 'package.json' ||
   ['plugin.js', 'plugin.html', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'SECURITY.md', 'RELEASING.md', 'bin/redkern-flow-splitter.js'].includes(rel) ||
   /^lib\/[a-z-]+\.js$/.test(rel) || /^resources\/[a-z-]+\.css$/.test(rel) || /^icons\/[a-z-]+\.(svg|png)$/.test(rel) || /^examples\/\d{2}-[a-z0-9-]+\.json$/.test(rel) || /^locales\/[a-zA-Z-]+\/plugin\.json$/.test(rel);
 for (const rel of files) if (!allowed(rel)) problems.push(`unexpected file in package: ${rel}`);
-for (const required of ['plugin.js', 'plugin.html', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md', 'SECURITY.md', 'locales/en-US/plugin.json', 'locales/uk/plugin.json', 'bin/redkern-flow-splitter.js', 'resources/plugin.css', 'icons/redkern-splitter.svg', 'examples/01-what-gets-split.json', 'examples/02-drift-check.json']) {
+for (const required of ['plugin.js', 'plugin.html', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md', 'SECURITY.md', 'locales/en-US/plugin.json', 'bin/redkern-flow-splitter.js', 'resources/plugin.css', 'icons/redkern-splitter.svg', 'examples/01-what-gets-split.json', 'examples/02-drift-check.json']) {
   if (!files.includes(required)) problems.push(`missing from package: ${required}`);
 }
+if (files.includes('locales/uk/plugin.json')) problems.push('Ukrainian locale must not be included');
 
 if (!/^@[a-z0-9-]+\//.test(pkg.name)) problems.push('package name must be scoped');
 if (!pkg.keywords?.includes('node-red')) problems.push('keywords must contain node-red');
