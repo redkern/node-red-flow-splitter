@@ -74,6 +74,7 @@ async function readFlows(file) {
 
 async function build(args, out) {
   const ctx = await context(args);
+  if (ctx.loaded.config.ignorePositionChanges) console.error('Warning: src/ may contain outdated node positions; building from it can restore an outdated layout.');
   const scan = await scanSrc(new FsOps(ctx.srcDir), { keepContent: true });
   if (!scan.exists) throw new Error(`${ctx.srcDir} does not exist`);
   const { flows } = assemble(scan.files);
@@ -103,7 +104,7 @@ async function verify(args, out) {
   let buildError = null;
   try {
     const built = assemble(scan.files).flows;
-    comparison = compareFlows(built, deployed);
+    comparison = compareFlows(built, deployed, { ignorePositionChanges: ctx.loaded.config.ignorePositionChanges });
   } catch (error) {
     buildError = error.issues || error.message;
     comparison = { equal: false };
@@ -119,6 +120,7 @@ async function verify(args, out) {
     for (const key of ['missing', 'extra', 'changed', 'duplicates']) {
       for (const id of comparison[key] || []) lines.push(`  ${key} node: ${id}`);
     }
+    if (ctx.loaded.config.ignorePositionChanges) lines.push(`  node position differences ignored: ${comparison.ignoredPositions?.length || 0}`);
     if (comparison.tabOrderEqual === false) lines.push('  tab order differs');
   }
   out({ ok, drift, comparison, buildError, stateSha256: stateHash(new Map([...scan.files].map(([rel, e]) => [rel, e.sha]))) }, lines.join('\n'));

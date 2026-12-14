@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 - 2026-12-14
+
+- Added opt-in `ignorePositionChanges` to reduce layout-only diff noise while preserving the previous recorded node positions in `src/`. `flows.json` remains authoritative; building or reloading from `src/` may restore an outdated layout, and verification reports ignored position differences.
+- Added opt-in `collapseMetadataDiff` to mark the generated manifest and audit log as `gitlab-generated` in `.gitattributes`, collapsing their contents in GitLab merge request diffs.
+
 ## 1.0.1 - 2026-12-11
 
 - Removed the Ukrainian editor localization; unsupported editor locales use English.

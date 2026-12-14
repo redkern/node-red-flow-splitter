@@ -4,8 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { readSettings, settingsDisabled } = require('../../lib/settings.js');
-const { loadProjectConfig, gitattributesUpdate, resolveProject } = require('../../lib/project.js');
+const { loadProjectConfig, gitattributesUpdate, metadataAttributesUpdate, resolveProject } = require('../../lib/project.js');
 const { tempProject } = require('../helpers/fixture.js');
 
 function withEnv(env, fn) {
@@ -45,7 +46,7 @@ test('FS-FMT-0 FS-FMT-6 fileFormat is always json; yaml, empty or unknown values
   }
   const dir = await tempProject();
   const loaded = await loadProjectConfig(dir);
-  assert.deepEqual(loaded.config, { destinationFolder: 'src', fileFormat: 'json', extractCode: true });
+  assert.deepEqual(loaded.config, { destinationFolder: 'src', fileFormat: 'json', extractCode: true, ignorePositionChanges: false, collapseMetadataDiff: false });
   assert.equal(loaded.warnings.length, 0);
 });
 
@@ -53,11 +54,30 @@ test('FS-FMT-0 Section 8 legacy .config.flow-splitter.json is translated (yaml b
   const dir = await tempProject();
   await fs.writeFile(path.join(dir, '.config.flow-splitter.json'), JSON.stringify({ fileFormat: 'yaml', destinationFolder: 'flows-src', extractFunctionsTemplates: false, enableArtifact: true, tabsOrder: ['a'] }));
   const loaded = await loadProjectConfig(dir);
-  assert.deepEqual(loaded.config, { destinationFolder: 'flows-src', fileFormat: 'json', extractCode: false });
+  assert.deepEqual(loaded.config, { destinationFolder: 'flows-src', fileFormat: 'json', extractCode: false, ignorePositionChanges: false, collapseMetadataDiff: false });
   assert.ok(loaded.legacy);
   const written = JSON.parse(loaded.toWrite);
   assert.equal(written.fileFormat, 'json');
   assert.deepEqual(written.droppedOptions.sort(), ['enableArtifact', 'fileFormat', 'tabsOrder']);
+});
+
+test('FS-PRJ-5 FS-PRJ-6 project diff options warn about stale layouts and GitLab metadata attributes are reversible', async () => {
+  const dir = await tempProject();
+  await fs.writeFile(path.join(dir, '.config.redkern-splitter.json'), JSON.stringify({ ignorePositionChanges: true, collapseMetadataDiff: true }));
+  const loaded = await loadProjectConfig(dir);
+  assert.equal(loaded.config.ignorePositionChanges, true);
+  assert.equal(loaded.config.collapseMetadataDiff, true);
+  assert.match(loaded.warnings.join(' '), /outdated layout/);
+  const original = '*.png binary\n';
+  const updated = metadataAttributesUpdate(original, 'flow src', true);
+  assert.match(updated, /"\/flow src\/\.redkern-splitter\/manifest\.json" gitlab-generated/);
+  execFileSync('git', ['init', '-q', dir]);
+  await fs.writeFile(path.join(dir, '.gitattributes'), updated);
+  const attr = execFileSync('git', ['-C', dir, 'check-attr', 'gitlab-generated', '--', 'flow src/.redkern-splitter/manifest.json'], { encoding: 'utf8' });
+  assert.match(attr, /gitlab-generated: set/);
+  assert.equal(metadataAttributesUpdate(updated, 'flow src', true), null);
+  assert.equal(metadataAttributesUpdate(updated, 'flow src', false), original);
+  assert.throws(() => metadataAttributesUpdate('# BEGIN redkern-splitter metadata diff\n', 'src', false), /Invalid/);
 });
 
 test('FS-SEC-2 destinationFolder cannot leave the project', async () => {

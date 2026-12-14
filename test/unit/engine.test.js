@@ -52,6 +52,61 @@ test('FS-SPL-2 moving one node (invisible to the deploy diff) rewrites its tab f
   assert.equal(status.lastPass.written, 1);
 });
 
+test('FS-PRJ-5 optional position suppression survives edits, full deploys and restarts', async () => {
+  const options = { config: { ignorePositionChanges: true, collapseMetadataDiff: true } };
+  const { dir, src, engine, flows } = await booted(small(), options);
+  const before = await snapshot(src);
+  const next = clone(flows);
+  const node = next.find((n) => n.type === 'change');
+  const oldX = node.x;
+  node.x += 40;
+  await engine.enqueue({ flows: next, rev: 'r1', type: 'flows', diffIds: [] });
+  assert.deepEqual(changedFiles(before, await snapshot(src)), []);
+  await engine.enqueue({ flows: next, rev: 'r2', type: 'full', full: true });
+  assert.deepEqual(changedFiles(before, await snapshot(src)), []);
+  node.name = 'Edited';
+  await engine.enqueue({ flows: next, rev: 'r3', type: 'nodes', diffIds: [node.id] });
+  let tab = [...(await snapshot(src)).entries()].find(([rel, text]) => /^tabs\/[^/]+\.json$/.test(rel) && text.includes(node.id));
+  assert.equal(JSON.parse(tab[1]).find((n) => n.id === node.id).x, oldX);
+  await engine.close();
+  const restarted = makeEngine(dir, options).engine;
+  const snapshotBeforeRestart = await snapshot(src);
+  await restarted.enqueue({ flows: next, rev: 'r3', boot: true });
+  assert.deepEqual(changedFiles(snapshotBeforeRestart, await snapshot(src)), []);
+  node.name = 'Edited again';
+  node.y += 60;
+  await restarted.enqueue({ flows: next, rev: 'r4', type: 'nodes', diffIds: [node.id] });
+  tab = [...(await snapshot(src)).entries()].find(([rel, text]) => /^tabs\/[^/]+\.json$/.test(rel) && text.includes(node.id));
+  assert.equal(JSON.parse(tab[1]).find((n) => n.id === node.id).x, oldX);
+  assert.notEqual(JSON.parse(tab[1]).find((n) => n.id === node.id).y, node.y);
+  assert.match(await fs.readFile(path.join(dir, '.gitattributes'), 'utf8'), /gitlab-generated/);
+  await restarted.close();
+  const normal = makeEngine(dir).engine;
+  await normal.enqueue({ flows: next, rev: 'r4', boot: true });
+  tab = [...(await snapshot(src)).entries()].find(([rel, text]) => /^tabs\/[^/]+\.json$/.test(rel) && text.includes(node.id));
+  assert.equal(JSON.parse(tab[1]).find((n) => n.id === node.id).x, node.x);
+  assert.doesNotMatch(await fs.readFile(path.join(dir, '.gitattributes'), 'utf8'), /redkern-splitter metadata diff/);
+  await normal.close();
+});
+
+test('FS-PRJ-5 position suppression preserves existing positions when nodes move across tabs and records new nodes', async () => {
+  const { src, engine, flows } = await booted(small(), { config: { ignorePositionChanges: true } });
+  const next = clone(flows);
+  const node = next.find((n) => n.type === 'change');
+  const oldX = node.x;
+  node.x += 50;
+  node.z = next.filter((n) => n.type === 'tab').find((tab) => tab.id !== node.z).id;
+  const added = { id: 'new-node', type: 'debug', z: node.z, x: 700, y: 800, wires: [] };
+  next.push(added);
+  await engine.enqueue({ flows: next, rev: 'r1', type: 'nodes', diffIds: [node.id, added.id] });
+  const files = await snapshot(src);
+  const target = [...files.entries()].find(([rel, text]) => /^tabs\/[^/]+\.json$/.test(rel) && text.includes('"new-node"'));
+  const nodes = JSON.parse(target[1]);
+  assert.equal(nodes.find((n) => n.id === node.id).x, oldX);
+  assert.equal(nodes.find((n) => n.id === added.id).x, 700);
+  await engine.close();
+});
+
 test('FS-SPL-3 editing one function changes only its .js (plus manifest and audit)', async () => {
   const { src, engine, flows } = await booted();
   const before = await snapshot(src);
