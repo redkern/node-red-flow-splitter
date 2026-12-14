@@ -44,6 +44,9 @@
 | FS-PRJ-2 | Плагін не комітить | `scripts/check-runtime-apis.js` |
 | FS-PRJ-3 | Сайдбар: "завершено" з хешем або "запис триває" | `plugin.html` |
 | FS-PRJ-4 | `.gitattributes`: `flows.json -diff linguist-generated=true` | `lib/project.js` |
+| FS-PRJ-5 | Опція `ignorePositionChanges` зберігає останні перевірені координати в `src/`, попереджає про застарілий layout | `lib/engine.js`, `lib/project.js` |
+| FS-PRJ-6 | Опція `collapseMetadataDiff` керує блоком `gitlab-generated` для manifest/audit | `lib/project.js` |
+| FS-CLI-4 | За `ignorePositionChanges` verify ігнорує лише координати canvas-нод і звітує про них | `lib/verify.js`, `bin/` |
 | FS-PERF-1 | Хеші в пам'яті, без читань під час деплою | `lib/engine.js` |
 | FS-PERF-2 | Лише `fs/promises` через `createLimiter` kit, паралельність 8 | `lib/fsops.js` |
 | FS-PERF-3 | mkdir один раз на теку | `lib/fsops.js` |

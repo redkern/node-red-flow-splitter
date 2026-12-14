@@ -1,6 +1,6 @@
 # @redkern/node-red-flow-splitter
 
-A Node-RED plugin that writes the running flows into small, deterministic files under `src/` after every deploy, so that each Git commit shows exactly the change that was made in the editor. It is built for change control in production (SOX-style audit trails): same flow state, same bytes; every change reaches `src/`; files changed behind the editor's back are detected; nothing blocks the runtime.
+A Node-RED plugin that writes the running flows into small, deterministic files under `src/` after every deploy, so that each Git commit shows the change that was made in the editor. By default every change, including layout, reaches `src/`. It is built for change control in production (SOX-style audit trails): same flow state, same bytes; files changed behind the editor's back are detected; nothing blocks the runtime. An optional position-suppression mode deliberately relaxes the layout and determinism guarantees: its retained positions depend on the previously recorded state.
 
 It replaces `@yroshcha/node-red-contrib-flow-splitter-extended`. Where 1.3.2 needed about 15,800 synchronous file operations to save one edited function in a large project, this plugin writes only the changed file plus its bookkeeping.
 
@@ -72,11 +72,51 @@ Project level, `.config.redkern-splitter.json` next to `flows.json` (all optiona
 {
   "destinationFolder": "src",
   "fileFormat": "json",
-  "extractCode": true
+  "extractCode": true,
+  "ignorePositionChanges": false,
+  "collapseMetadataDiff": false
 }
 ```
 
 `fileFormat` is always `json` in 1.0.0; any other value logs a warning and uses JSON.
+
+### Reducing GitLab diff noise
+
+Set `ignorePositionChanges: true` to retain each existing canvas node's last
+recorded top-level `x` and `y` in `src/`, even if it is moved or edited. New
+nodes get their current coordinates. A deploy that only moves nodes then changes
+neither their split files nor the manifest or audit log. Node-RED continues to
+save the current layout in `flows.json`. This option is **off by default** and
+requires a Node-RED restart (or project switch) after changing the config.
+
+**Consequences:**
+
+- `src/` is no longer a lossless representation of the current layout. `build`
+  and the admin `reload` action can restore stale positions and disrupt the
+  visual layout, including groups. Keep `flows.json` and its history; do not
+  overwrite it with a build from `src/` if the latest layout matters. The CLI
+  and runtime log warnings.
+- `verify` still detects drift and non-position changes, but deliberately
+  ignores these coordinate differences. It reports ignored node IDs in its
+  `comparison.ignoredPositions` JSON field; successful verification does
+  **not** prove that the layout matches. State hashes and splitter audit
+  records no longer represent or audit position-only changes. Use this mode
+  only if that is acceptable for your change-control policy.
+- Only top-level numeric `x`/`y` on nodes belonging to a tab or subflow are
+  suppressed. Group size, group membership, subflow port positions and other
+  layout properties remain tracked and may still appear in a diff.
+- If an existing split file is missing, unverified or drifted, its positions
+  cannot be trusted as a baseline; the current positions are used and a
+  warning is logged. When the option is turned off and Node-RED restarted,
+  the next full startup split records the current coordinates again.
+
+Set `collapseMetadataDiff: true` to mark the generated manifest and audit log
+with `gitlab-generated` in a managed `.gitattributes` block. GitLab collapses
+their contents in merge request diffs, but the files and their changes remain
+visible and expandable. GitLab applies these attributes after the change reaches
+the default branch. Turning the option off removes only the managed block.
+This option is independent of position suppression and also requires a restart
+or project switch. See [GitLab's generated-file documentation](https://docs.gitlab.com/user/project/merge_requests/changes/#collapse-generated-files).
 
 Instance level, `settings.js`:
 
@@ -185,7 +225,7 @@ npx redkern-flow-splitter migrate --project .       # convert a 1.3.x src/ in pl
 npx redkern-flow-splitter hash --project .          # canonical state SHA-256 of src/
 ```
 
-`verify` is the pipeline check that what is committed in `src/` is what is deployed. To restore flows from `src/`, run `build` and commit the rebuilt `flows.json` through Projects.
+`verify` is the pipeline check that what is committed in `src/` is what is deployed, except for positions when `ignorePositionChanges` is enabled. To restore flows from `src/`, run `build` and commit the rebuilt `flows.json` through Projects; in position-suppression mode this can restore an outdated layout.
 
 ## Migrating from @yroshcha/node-red-contrib-flow-splitter-extended
 
@@ -196,6 +236,16 @@ npx redkern-flow-splitter hash --project .          # canonical state SHA-256 of
 5. Commit the result as one separate commit, without other flow changes.
 
 `redkern-flow-splitter migrate` does the same from the command line.
+
+## Troubleshooting
+
+### Duplicate entries in the Projects sidebar
+
+After several deploys in quick succession, the Node-RED Projects sidebar may list
+`src/.redkern-splitter/audit.jsonl` or `manifest.json` twice under "Changes to commit".
+The repository is fine: each path is staged once, which `git status --porcelain` confirms.
+The duplicates come from the sidebar redrawing while the file status changes between refreshes.
+Click the refresh button in "Local Changes" or reload the editor to clear them.
 
 ## Development
 

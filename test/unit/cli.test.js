@@ -62,6 +62,22 @@ test('FS-CLI-2 verify passes on a clean tree and fails (exit 1) on any manual ch
   assert.match(changed.out, /changed node/);
 });
 
+test('FS-CLI-4 position suppression verify reports ignored positions and build warns about stale layout', async () => {
+  const { dir, flows } = await project();
+  await fs.writeFile(path.join(dir, '.config.redkern-splitter.json'), JSON.stringify({ ignorePositionChanges: true }));
+  flows.find((node) => node.type === 'change').x += 40;
+  await fs.writeFile(path.join(dir, 'flows.json'), JSON.stringify(flows));
+  const verified = await quiet(() => main(['verify', '--project', dir, '--json']));
+  assert.equal(verified.code, 0);
+  assert.equal(JSON.parse(verified.out).comparison.ignoredPositions.length, 1);
+  const built = await quiet(() => main(['build', '--project', dir, '--out', path.join(dir, 'built.json')]));
+  assert.equal(built.code, 0);
+  assert.match(built.out, /outdated node positions/);
+  flows.find((node) => node.type === 'change').name = 'changed';
+  await fs.writeFile(path.join(dir, 'flows.json'), JSON.stringify(flows));
+  assert.equal((await quiet(() => main(['verify', '--project', dir]))).code, 1);
+});
+
 test('FS-CLI-2 hash prints the manifest state hash; usage errors exit 2', async () => {
   const { dir } = await project();
   const manifest = JSON.parse(await fs.readFile(path.join(dir, 'src/.redkern-splitter/manifest.json'), 'utf8'));

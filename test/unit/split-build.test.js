@@ -35,6 +35,20 @@ const special = () => [
   { id: 'orphan', type: 'debug', z: 'missing-tab', x: 1, y: 1, wires: [] }
 ];
 
+test('FS-CLI-4 position comparison ignores only canvas coordinates, not other layout or orphan data', () => {
+  const before = special();
+  const moved = clone(before);
+  moved.find((node) => node.id === 'f1').x += 10;
+  let result = compareFlows(before, moved, { ignorePositionChanges: true });
+  assert.equal(result.equal, true);
+  assert.deepEqual(result.ignoredPositions, ['f1']);
+  moved.find((node) => node.id === 'g1').w += 10;
+  moved.find((node) => node.id === 'orphan').x += 10;
+  result = compareFlows(before, moved, { ignorePositionChanges: true });
+  assert.deepEqual(result.changed, ['g1', 'orphan']);
+  assert.deepEqual(result.ignoredPositions, ['f1']);
+});
+
 test('FS-FMT-8 code extraction into .js/.initialize.js/.finalize.js/.md/.mustache/.html/.vue', () => {
   const files = renderAll(special());
   const names = [...files.keys()].sort();

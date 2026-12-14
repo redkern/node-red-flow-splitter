@@ -87,6 +87,30 @@ test('FS-STD-1 FS-SPL-1 FS-SPL-2 FS-AUD-4 FS-AUD-5 FS-PRJ-2 plugin splits at sta
   });
 });
 
+test('optional position suppression keeps deployed layout in flows.json and reports ignored differences', async () => {
+  const files = { '.config.redkern-splitter.json': JSON.stringify({ ignorePositionChanges: true, collapseMetadataDiff: true }) };
+  await withNodeRed({ flows: baseFlows(), files, logLevel: 'info' }, async (nr, userDir) => {
+    await nr.waitStatus((s) => s.state === 'complete');
+    const src = path.join(userDir, 'src');
+    const tabPath = path.join(src, 'tabs/main--t1aaaaaa.json');
+    const manifestPath = path.join(src, '.redkern-splitter/manifest.json');
+    const auditPath = path.join(src, '.redkern-splitter/audit.jsonl');
+    const before = await Promise.all([tabPath, manifestPath, auditPath].map((file) => fs.readFile(file, 'utf8')));
+    const moved = baseFlows();
+    moved[2].x = 555;
+    const rev = await nr.deploy(moved, 'flows');
+    await nr.waitStatus((s) => s.lastPass?.rev === rev);
+    assert.deepEqual(await Promise.all([tabPath, manifestPath, auditPath].map((file) => fs.readFile(file, 'utf8'))), before);
+    const saved = JSON.parse(await fs.readFile(path.join(userDir, 'flows.json'), 'utf8'));
+    assert.equal(saved.find((node) => node.id === moved[2].id).x, 555);
+    const verify = await nr.request('GET', '/redkern/splitter/verify', { user: 'admin' });
+    assert.equal(verify.json.ok, true);
+    assert.deepEqual(verify.json.comparison.ignoredPositions, [moved[2].id]);
+    assert.match(await fs.readFile(path.join(userDir, '.gitattributes'), 'utf8'), /gitlab-generated/);
+    assert.match(nr.output(), /src\/ may contain stale node positions/);
+  });
+});
+
 test('FS-SEC-1 FS-REL-1 routes need permissions; reload is off by default', async () => {
   await withNodeRed({ flows: baseFlows() }, async (nr) => {
     await nr.waitStatus((s) => s.state === 'complete');
